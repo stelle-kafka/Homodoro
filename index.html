@@ -1184,10 +1184,12 @@
   .g-key.fn{ font-size: clamp(13px, 4vw, 17px); font-weight:300; }
   .g-key.done{ background: var(--fg); color: var(--on-fg); font-size: clamp(12px, 3.6vw, 15px); font-weight:400; letter-spacing:.06em; }
   .g-key .backspace-icon{ width: clamp(22px, 6.6vw, 28px); }
-  .g-tab.ic{ padding:0 10px; font-size:16px; letter-spacing:0; line-height:1; display:flex; align-items:center; }
+  .g-kbd-tabs{ min-width:0; }
+  .g-kbd-hint{ flex:1 1 0; min-width:0; letter-spacing:.06em !important; font-size:9px !important; padding-right:4px !important; overflow:hidden; white-space:nowrap; text-align:right; margin-left:0 !important; }
+  .g-tab{ flex:0 0 auto; }
+  .g-tab.ic{ padding:0 9px; font-size:16px; letter-spacing:0; line-height:1; display:flex; align-items:center; }
   .g-tab.ic svg{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; }
-  .g-tab.ic.dots{ margin-left:auto; }
-  .g-kbd-hint + .g-tab.ic.dots{ margin-left:0; }
+  .g-tab.ic.dots{ margin-left:0; }
   .g-gap{ border-bottom:1px solid var(--hairline); }
   .g-key.it{ font-family: "Times New Roman", Times, serif; font-style:italic; font-weight:300; }
   .g-key.on{ background: var(--fg); color: var(--on-fg); }
@@ -6264,16 +6266,6 @@
     }
     return null;
   }
-  function slopeOf(c, ti){
-    if(ti.t != null){
-      const h = 1e-5 * Math.max(1, Math.abs(ti.t));
-      const dx = c.fx(0, ti.t + h) - c.fx(0, ti.t - h), dy = c.fy(0, ti.t + h) - c.fy(0, ti.t - h);
-      if(Math.abs(dx) < 1e-12) return dy === 0 ? NaN : (dy > 0 ? Infinity : -Infinity);
-      return dy / dx;
-    }
-    const h = 1e-5 * Math.max(1, Math.abs(ti.x));
-    return (c.f(ti.x + h, 0) - c.f(ti.x - h, 0)) / (2 * h);
-  }
   function pointTrace(px, py, lock){
     const r = pick(px, py, lock && T ? T.id : null, lock && T ? T.i : null);
     if(!r) return;
@@ -7042,7 +7034,9 @@
     dots.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>';
     const cls = mk('button', 'g-tab ic'); cls.dataset.tabact = 'close'; cls.setAttribute('aria-label', 'Close keypad');
     cls.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-    tabs.appendChild(dots); tabs.appendChild(cls);
+    const pst = mk('button', 'g-tab ic'); pst.dataset.tabact = 'paste'; pst.setAttribute('aria-label', 'Paste');
+    pst.innerHTML = '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="15" rx="2"/><path d="M9.5 5V4h5v1"/><path d="M9 11h6M9 14.5h6"/></svg>';
+    tabs.appendChild(pst); tabs.appendChild(dots); tabs.appendChild(cls);
     kbdInner.appendChild(tabs);
     Object.keys(KB).forEach(k => {
       const d = KB[k], g = mk('div', 'g-kgrid' + (d.cols >= 9 ? ' dense' : '')); g.dataset.grid = k; g.hidden = k !== 'a';
@@ -7196,9 +7190,30 @@
     else if(act === 'shift'){ abcShift = !abcShift; syncShift(); }
     else if(act === 'greek'){ abcGreek = !abcGreek; setTab('c'); }
   }
+  /* paste: tidy the clipboard text into something the parser accepts, then insert it at the caret */
+  function pasteText(raw){
+    if(!A || raw == null) return;
+    let s = String(raw).replace(/[\u00a0\u2000-\u200b]/g, ' ').replace(/\s*[\r\n]+\s*/g, ' ').trim()
+      .replace(/\*\*/g, '^').replace(/[\u2010-\u2015\u2212]/g, '−').replace(/[\uE000-\uF8FF]/g, '')
+      .replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/g, "'");
+    if(!s) return;
+    const ex = byId(A.id), room = 299 - ex[A.field].length;
+    if(room <= 0) return;
+    insert(s.slice(0, room));
+  }
+  document.addEventListener('paste', e => {
+    if(appPageIndex !== 2 || !A) return;
+    const d = e.clipboardData && e.clipboardData.getData('text');
+    if(d == null) return;
+    e.preventDefault(); pasteText(d);
+  });
   function tabAction(k){
     if(k.dataset.tabact === 'close'){ closeKbd(); return; }
     if(k.dataset.tabact === 'clear'){ if(A) edit('', 0); return; }
+    if(k.dataset.tabact === 'paste'){
+      if(navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(pasteText).catch(() => {});
+      return;
+    }
     setTab(k.dataset.tab);
   }
   let repT = 0, repI = 0;
