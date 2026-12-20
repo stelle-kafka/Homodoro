@@ -1080,7 +1080,18 @@
   .g-mi:active{ opacity:.5; }
   .g-mi.dim{ color: var(--fg-dim); }
   .g-mh{ font-size:9px; letter-spacing:.24em; text-transform:uppercase; color: var(--fg-dim); padding:6px 16px 2px; }
-  .g-mi + .g-mh{ border-top:1px solid var(--hairline); margin-top:4px; padding-top:10px; }
+  .g-mi + .g-mh, .g-mi + .g-cat{ border-top:1px solid var(--hairline); }
+  .g-mi + .g-mh{ margin-top:4px; padding-top:10px; }
+  .g-menu{ width: min(270px, calc(100vw - 28px)); min-width: 0; box-sizing: border-box; overflow-x: hidden; }
+  .g-menu .g-mi{ white-space: normal; overflow-wrap: anywhere; }
+  .g-cat{ display:flex; align-items:center; width:100%; background:none; border:0; border-top:1px solid var(--hairline); font-family:inherit; cursor:pointer; text-align:left; padding:11px 16px 9px; margin-top:0; }
+  .g-cat:first-child{ border-top:0; }
+  .g-cat::before{ content:''; width:5px; height:5px; border-right:1.2px solid currentColor; border-bottom:1.2px solid currentColor; transform:rotate(-45deg); margin-right:10px; transition:transform .15s; }
+  .g-cat.open::before{ transform:rotate(45deg); }
+  .g-cat{ color: var(--fg); }
+  .g-cat .g-cnt{ margin-left:auto; letter-spacing:0; }
+  .g-mi[data-cat]{ padding-left:34px; }
+  .g-mi[hidden]{ display:none; }
 
   .g-list{ max-height: max(60px, min(40vh, calc(var(--g-bh, 600px) - 130px))); overflow-y:auto; overflow-x:hidden; touch-action: pan-y; overscroll-behavior: contain; padding: 10px 18px 2px; scrollbar-width:none; }
   .g-list::-webkit-scrollbar{ display:none; }
@@ -5662,20 +5673,70 @@
   /*PARSER-END*/
 
 
+  /* helpers that build structured (box) input for the samples */
+  const FR   = (n, d) => M.FRAC + n + M.SEP + d + M.END;
+  const INTG = (a, b, f) => M.INT + a + M.SEP + b + M.SEP + f + M.END;
+  const DDXT = f => M.DDX + f + M.END;
   const PRESETS = [
-    { n:'Sine wave  a·sin(k·x)', e:['a*sin(k*x)'], p:{ a:1, k:2 }, pi:true },
-    { n:'Parabola  x²−3', e:['x^2-3'] },
-    { n:'Circle', e:['(cos(t), sin(t))'] },
-    { n:'Rose curve', e:['(cos(4t)cos(t), cos(4t)sin(t))'] },
-    { n:'Polar  r=1+cos(t)', e:['r=1+cos(t)'] },
-    { n:'Definite integral  ∫₀^π sin(x)dx', e:['sin(x)'], int:['0','π'], pi:true },
-    { n:'Lissajous', e:['(sin(3t), sin(2t))'] },
-    { n:'Spiral', e:['(t*cos(t)/4, t*sin(t)/4)'], t:['0','6π'] },
-    { n:'sin and cos (intersections)', e:['sin(x)','cos(x)'], pi:true },
-    { n:'tan(x) and 1/x', e:['tan(x)','1/x'] },
-    { n:'Cycloid  ∫ y dx and length', e:['(t-sin(t), 1-cos(t))'], t:['0','2π'], int:['0','2π'] },
-    { n:'Cardioid  area S', e:['r=1+cos(t)'], int:['0','2π'] },
-    { n:'Factorial / floor', e:['floor(x)', 'x!/4'] }
+    // ---- Basics ----
+    { c:'Basics', n:'Sine wave  a·sin(k·x)', e:['a*sin(k*x)'], p:{ a:1, k:2 }, pi:true },
+    { c:'Basics', n:'Parabola  x²−3', e:['x^2-3'] },
+    { c:'Basics', n:'sin and cos (intersections)', e:['sin(x)','cos(x)'], pi:true },
+    { c:'Basics', n:'tan(x) and 1/x', e:['tan(x)','1/x'] },
+    { c:'Basics', n:'Factorial / floor', e:['floor(x)', 'x!/4'] },
+    { c:'Basics', n:'Logistic curve', e:[FR('6', '1+exp(-x)')] },
+    { c:'Basics', n:'Catenary', e:['(exp(x/2)+exp(-x/2))/2'] },
+    { c:'Basics', n:'Witch of Agnesi', e:[FR('8', 'x^2+4')] },
+    { c:'Basics', n:'Sinc  sin(x)/x', e:[FR('5*sin(x)', 'x')], pi:true },
+    { c:'Basics', n:'Gaussian bell', e:['5*exp(-x^2/4)'] },
+    { c:'Basics', n:'x·sin(1/x)  squeeze', e:['x*sin(1/x)', 'x', '-x'] },
+    // ---- Waves & Fourier ----
+    { c:'Waves & Fourier', n:'Beats  sin 8x + sin 9x', e:['sin(8*x)+sin(9*x)', '2*cos(x/2)', '-2*cos(x/2)'] },
+    { c:'Waves & Fourier', n:'Damped oscillation', e:['4*exp(-x/4)*cos(4*x)', '4*exp(-x/4)', '-4*exp(-x/4)'] },
+    { c:'Waves & Fourier', n:'Wave packet', e:['3*exp(-x^2/6)*cos(6*x)', '3*exp(-x^2/6)', '-3*exp(-x^2/6)'] },
+    { c:'Waves & Fourier', n:'Square wave (Fourier, 5 terms)', e:['4/π*(sin(x)+sin(3*x)/3+sin(5*x)/5+sin(7*x)/7+sin(9*x)/9)'], pi:true },
+    { c:'Waves & Fourier', n:'Sawtooth (Fourier, 7 terms)', e:['2*(sin(x)-sin(2*x)/2+sin(3*x)/3-sin(4*x)/4+sin(5*x)/5-sin(6*x)/6+sin(7*x)/7)', 'x'], pi:true },
+    { c:'Waves & Fourier', n:'Chirp  sin(x²/2)', e:['3*sin(x^2/2)'] },
+    { c:'Waves & Fourier', n:'Taylor series of sin x', e:['sin(x)', 'x-x^3/6+x^5/120-x^7/5040'], pi:true },
+    { c:'Waves & Fourier', n:'Weierstrass-type curve', e:['cos(π*x)+cos(3*π*x)/2+cos(9*π*x)/4+cos(27*π*x)/8+cos(81*π*x)/16'] },
+    // ---- Calculus ----
+    { c:'Calculus', n:'Definite integral  ∫₀^π sin(x)dx', e:['sin(x)'], int:['0','π'], pi:true },
+    { c:'Calculus', n:'Cycloid  ∫ y dx and length', e:['(t-sin(t), 1-cos(t))'], t:['0','2π'], int:['0','2π'] },
+    { c:'Calculus', n:'Cardioid  area S', e:['r=1+cos(t)'], int:['0','2π'] },
+    { c:'Calculus', n:'Slope and tangent  x³−3x', e:['x^3-3*x'] },
+    { c:'Calculus', n:'Derivative  x² and d/dx', e:['x^2', DDXT('x^2')] },
+    { c:'Calculus', n:'Integral function  ∫₀ˣ sin', e:['sin(x)', INTG('0', 'x', 'sin(x)')], pi:true },
+    { c:'Calculus', n:'Error-function shape  ∫₀ˣ e^(−x²)', e:['4*' + INTG('0', 'x', 'exp(-x^2)')] },
+    { c:'Calculus', n:'Area under a Gaussian', e:['4*exp(-x^2/2)'], int:['-2','2'] },
+    // ---- Polar curves ----
+    { c:'Polar curves', n:'Cardioid  r=1+cos(t)', e:['r=1+cos(t)'] },
+    { c:'Polar curves', n:'Rose  r=5cos(3t)', e:['r=5*cos(3*t)'] },
+    { c:'Polar curves', n:'Rose  r=5sin(5t)', e:['r=5*sin(5*t)'] },
+    { c:'Polar curves', n:'Rose  r=5cos(5t/2)', e:['r=5*cos(5*t/2)'], t:['0','4π'] },
+    { c:'Polar curves', n:'Rose curve  4 petals', e:['(cos(4t)cos(t), cos(4t)sin(t))'] },
+    { c:'Polar curves', n:'Limaçon  r=2+4cos(t)', e:['r=2+4*cos(t)'] },
+    { c:'Polar curves', n:'Conic (ellipse)  r=3/(1+0.6cos t)', e:['r=' + FR('3', '1+0.6*cos(t)')] },
+    { c:'Polar curves', n:'Archimedean spiral  r=t/3', e:['r=t/3'], t:['0','6π'] },
+    { c:'Polar curves', n:'Logarithmic spiral  r=e^(t/10)', e:['r=exp(t/10)'], t:['0','6π'] },
+    { c:'Polar curves', n:'Golden spiral', e:['r=0.3*1.618^(2*t/π)'], t:['0','3π'] },
+    { c:'Polar curves', n:'Fermat spiral  r=√t', e:['r=sqrt(t)', 'r=-sqrt(t)'], t:['0','9π'] },
+    { c:'Polar curves', n:'Butterfly curve', e:['r=exp(sin(t))-2*cos(4*t)+sin((2*t-π)/24)^5'], t:['0','24π'] },
+    // ---- Parametric art ----
+    { c:'Parametric art', n:'Circle', e:['(cos(t), sin(t))'] },
+    { c:'Parametric art', n:'Ellipse', e:['(5*cos(t), 3*sin(t))'] },
+    { c:'Parametric art', n:'Lissajous  3 : 2', e:['(sin(3t), sin(2t))'] },
+    { c:'Parametric art', n:'Lissajous  5 : 4', e:['(4*sin(5*t+π/2), 4*sin(4*t))'] },
+    { c:'Parametric art', n:'Spiral', e:['(t*cos(t)/4, t*sin(t)/4)'], t:['0','6π'] },
+    { c:'Parametric art', n:'Heart', e:['(16*sin(t)^3/3, (13*cos(t)-5*cos(2*t)-2*cos(3*t)-cos(4*t))/3)'] },
+    { c:'Parametric art', n:'Astroid', e:['(5*cos(t)^3, 5*sin(t)^3)'] },
+    { c:'Parametric art', n:'Deltoid', e:['(3*cos(t)+1.5*cos(2*t), 3*sin(t)-1.5*sin(2*t))'] },
+    { c:'Parametric art', n:'Nephroid', e:['(3*cos(t)-cos(3*t), 3*sin(t)-sin(3*t))'] },
+    { c:'Parametric art', n:'Epicycloid  4 cusps', e:['(5*cos(t)-cos(5*t), 5*sin(t)-sin(5*t))'] },
+    { c:'Parametric art', n:'Spirograph  hypotrochoid', e:['(2*cos(t)+5*cos(2*t/3), 2*sin(t)-5*sin(2*t/3))'], t:['0','6π'] },
+    { c:'Parametric art', n:'Trefoil knot (projection)', e:['(1.5*(sin(t)+2*sin(2*t)), 1.5*(cos(t)-2*cos(2*t)))'] },
+    { c:'Parametric art', n:'Lemniscate of Bernoulli', e:['(' + FR('6*cos(t)', '1+sin(t)^2') + ', ' + FR('6*sin(t)*cos(t)', '1+sin(t)^2') + ')'] },
+    { c:'Parametric art', n:'Fish curve', e:['(4*(cos(t)-sin(t)^2/sqrt(2)), 4*sin(t)*cos(t))'] },
+    { c:'Parametric art', n:'Euler (Cornu) spiral', e:['(4*' + INTG('0', 't', 'cos(x^2)') + ', 4*' + INTG('0', 't', 'sin(x^2)') + ')'], t:['-4','4'] }
   ];
 
   /* ---------- state ---------- */
@@ -7259,13 +7320,34 @@
   /* ---------- presets menu ---------- */
   function hideMenu(){ menu.hidden = true; hidePicker(); }
   (function buildMenu(){
-    menu.appendChild(mk('div', 'g-mh', 'Samples'));
-    PRESETS.forEach((p, i) => { const b = mk('button', 'g-mi', p.n); b.dataset.i = i; menu.appendChild(b); });
+    const cats = [];
+    PRESETS.forEach((p, i) => {
+      let c = cats.find(x => x.n === p.c);
+      if(!c){ c = { n:p.c, items:[] }; cats.push(c); }
+      c.items.push(i);
+    });
+    cats.forEach((c, ci) => {
+      const h = mk('button', 'g-mh g-cat', c.n);
+      h.dataset.cat = ci;
+      const cnt = mk('span', 'g-cnt', String(c.items.length)); h.appendChild(cnt);
+      menu.appendChild(h);
+      c.items.forEach(i => { const b = mk('button', 'g-mi', PRESETS[i].n); b.dataset.i = i; b.dataset.cat = ci; menu.appendChild(b); });
+    });
     menu.appendChild(mk('div', 'g-mh', 'List'));
-    const c = mk('button', 'g-mi dim', 'Clear all'); c.dataset.i = 'clear'; menu.appendChild(c);
+    const cl = mk('button', 'g-mi dim', 'Clear all'); cl.dataset.i = 'clear'; menu.appendChild(cl);
   })();
+  function setCat(ci, open){
+    menu.querySelectorAll('.g-cat').forEach(h => { if(h.dataset.cat === String(ci)) h.classList.toggle('open', open); });
+    menu.querySelectorAll('.g-mi[data-cat="' + ci + '"]').forEach(b => { b.hidden = !open; });
+  }
+  function openOnlyCat(ci){
+    menu.querySelectorAll('.g-cat').forEach(h => setCat(h.dataset.cat, h.dataset.cat === String(ci)));
+  }
+  openOnlyCat(0);
   $('gMenuBtn').addEventListener('click', () => { menu.hidden = !menu.hidden; });
   menu.addEventListener('click', e => {
+    const h = e.target.closest('.g-cat');
+    if(h){ const open = !h.classList.contains('open'); openOnlyCat(open ? h.dataset.cat : -1); if(open) h.scrollIntoView({ block:'nearest' }); return; }
     const b = e.target.closest('.g-mi');
     if(!b) return;
     if(kbdOpen) closeKbd();
